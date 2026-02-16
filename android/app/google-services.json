@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "511070224928",
+    "project_id": "edu-track-project-fda3d",
+    "storage_bucket": "edu-track-project-fda3d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:511070224928:android:6bf2afc142ddc0e912b245",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBy77xHhVu9ZSXjgrMOVjp05tzTWvoMz94"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
