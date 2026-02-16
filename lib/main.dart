@@ -1,7 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
+import 'providers/auth_provider.dart';
+import 'screens/login_screen.dart';
+import 'screens/admin_dashboard.dart';
+import 'screens/teacher_dashboard.dart';
+import 'screens/student_dashboard.dart';
 
-void main() {
+void main() async {
+  // Ensure Flutter bindings are initialized
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase with error handling
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase initialization error: $e');
+  }
+
   runApp(const MyApp());
 }
 
@@ -86,7 +105,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Gateway widget that routes to appropriate screen based on auth state
+/// Gateway widget that routes to appropriate screen based on auth state and role
 class AuthGateway extends StatelessWidget {
   const AuthGateway({super.key});
 
@@ -94,143 +113,94 @@ class AuthGateway extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<AuthProvider>(
       builder: (context, authProvider, child) {
-        // Navigate to appropriate screen based on authentication status
-        if (authProvider.user == null) {
+        // Show loading indicator while initializing or processing auth
+        if (authProvider.isLoading) {
+          return const Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Loading...'),
+                ],
+              ),
+            ),
+          );
+        }
+
+        // Navigate to login screen if user is not authenticated
+        if (authProvider.firebaseUser == null) {
           return const LoginScreen();
-        } else {
-          return const HomeScreen();
+        }
+
+        // User is authenticated - route based on role
+        final role = authProvider.userRole?.toLowerCase();
+
+        // Handle case where role is not yet loaded
+        if (role == null) {
+          return const Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 16),
+                  Text('Loading user data...'),
+                ],
+              ),
+            ),
+          );
+        }
+
+        // Role-based routing
+        switch (role) {
+          case 'admin':
+            return const AdminDashboard();
+          case 'teacher':
+            return const TeacherDashboard();
+          case 'student':
+            return const StudentDashboard();
+          default:
+            // Unknown role - show error screen with logout option
+            return Scaffold(
+              appBar: AppBar(title: const Text('Error')),
+              body: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.error_outline,
+                      size: 80,
+                      color: Colors.red,
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Unknown user role',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Role: $role',
+                      style: const TextStyle(color: Colors.grey),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        await authProvider.logout();
+                      },
+                      icon: const Icon(Icons.logout),
+                      label: const Text('Logout'),
+                    ),
+                  ],
+                ),
+              ),
+            );
         }
       },
     );
   }
-}
-
-// ============================================================================
-// PLACEHOLDER SCREENS
-// ============================================================================
-
-/// Placeholder login screen - to be implemented
-class LoginScreen extends StatelessWidget {
-  const LoginScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Login')),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.school, size: 80, color: Color(0xFF4A90E2)),
-            const SizedBox(height: 24),
-            const Text(
-              'Welcome to Edu Track',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Login Screen - To be implemented',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-            const SizedBox(height: 32),
-            ElevatedButton(
-              onPressed: () {
-                // Simulate login for testing
-                Provider.of<AuthProvider>(context, listen: false).login(
-                  User(id: '1', name: 'Test User', email: 'test@example.com'),
-                );
-              },
-              child: const Text('Login (Test)'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Placeholder home screen - to be implemented
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final user = Provider.of<AuthProvider>(context).user;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Home'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              Provider.of<AuthProvider>(context, listen: false).logout();
-            },
-          ),
-        ],
-      ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.home, size: 80, color: Color(0xFF26A69A)),
-            const SizedBox(height: 24),
-            Text(
-              'Welcome, ${user?.name ?? "User"}!',
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Home Screen - To be implemented',
-              style: TextStyle(fontSize: 16, color: Colors.grey),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ============================================================================
-// PLACEHOLDER AUTHENTICATION PROVIDER
-// ============================================================================
-
-/// Authentication provider for managing user authentication state
-/// This is a placeholder implementation - replace with actual authentication logic
-class AuthProvider extends ChangeNotifier {
-  User? _user;
-
-  /// Current authenticated user (null if not authenticated)
-  User? get user => _user;
-
-  /// Check if user is authenticated
-  bool get isAuthenticated => _user != null;
-
-  /// Login user (placeholder implementation)
-  void login(User user) {
-    _user = user;
-    notifyListeners();
-  }
-
-  /// Logout user
-  void logout() {
-    _user = null;
-    notifyListeners();
-  }
-
-  /// Initialize auth state (e.g., check for saved session)
-  Future<void> initialize() async {
-    // TODO: Implement actual authentication initialization
-    // Check for saved tokens, validate session, etc.
-  }
-}
-
-/// User model (placeholder)
-/// TODO: Expand with additional fields as needed
-class User {
-  final String id;
-  final String name;
-  final String email;
-
-  User({required this.id, required this.name, required this.email});
 }
